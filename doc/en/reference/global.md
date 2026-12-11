@@ -216,9 +216,9 @@ global {
 
 Sets the global health-check interval in whole seconds. Takes an integer, bare or with `s`, `m` or `h`; `ms` values round up to a whole second (`500ms` becomes `1s`), and `1.5s` is invalid.
 
-The value must be positive. A value that fails to parse becomes zero and is rejected at validation.
+`0` turns off every automatic node measurement: the periodic probe cycle, the dead-node recovery retries that otherwise run on a fixed 5-second cadence, the emergency probe a failed dial requests, the startup preconnect warm-up, and both warm coordinators. Nodes are then measured only by an explicit probe request — the native API's `POST /api/v1/probes` or the Clash `/group/{name}/delay` endpoint — and a node that was never measured stays eligible for selection instead of being aged out by a probe cycle. A value that fails to parse becomes zero, and is therefore treated as this opt-out rather than as a validation error.
 
-The UDP warm coordinator also uses this interval, with an effective minimum of 10 seconds.
+The UDP warm coordinator also uses this interval, with an effective minimum of 10 seconds while it is enabled.
 
 ```dae
 global {

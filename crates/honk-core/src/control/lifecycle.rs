@@ -335,6 +335,17 @@ impl ControlPlane {
             )));
         }
 
+        if interval_secs == 0 {
+            info!(
+                "Automatic health checks disabled (global.check_interval = 0); nodes are measured only when a probe is requested"
+            );
+            // Nothing consumes the emergency-trigger channel once the loop is
+            // gone, so drop its receiver: `try_send` then fails immediately and
+            // releases each pending entry instead of accumulating probes that
+            // no worker will ever finish.
+            let _ = alive_set.take_trigger_rx();
+            return;
+        }
         info!(
             "Starting health check loop (interval={}s, timeout={}s)",
             interval_secs,

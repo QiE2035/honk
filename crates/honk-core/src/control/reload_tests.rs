@@ -3386,6 +3386,29 @@ async fn default_udp_warm_is_disabled_without_a_task_or_metrics() {
     );
 }
 
+#[tokio::test]
+async fn zero_check_interval_disables_every_background_warm_up() {
+    let mut config = Config::default();
+    config.global.check_interval_secs = 0;
+    // A non-zero count would spawn both coordinators at the default interval.
+    config.global.udp_warm_node_count = 2;
+    let cp = control_plane(config);
+    let generation = cp.runtime_registry.read().clone();
+
+    cp.start_udp_warm_coordinator(Arc::clone(&generation)).await;
+    cp.start_selector_warm_coordinator(Arc::clone(&generation))
+        .await;
+
+    assert!(
+        cp.udp_warm_task.lock().await.is_none(),
+        "check_interval: 0 must not spawn the udp warm coordinator"
+    );
+    assert!(
+        cp.selector_warm_task.lock().await.is_none(),
+        "check_interval: 0 must not spawn the selector warm coordinator"
+    );
+}
+
 #[test]
 fn selector_warm_candidates_follow_configured_leaves_and_deduplicate() {
     let node = |name: &str, protocol, port| {

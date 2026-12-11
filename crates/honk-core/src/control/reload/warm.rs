@@ -579,6 +579,16 @@ impl ControlPlane {
         if generation.is_shutdown() {
             return;
         }
+        let disabled = self
+            .config
+            .read()
+            .await
+            .global
+            .automatic_health_checks_disabled();
+        if disabled {
+            reconcile_udp_warm_retention(&[], &generation, &self.stats, &self.udp_warm_ids).await;
+            return;
+        }
         let has_work = self.config.read().await.global.udp_warm_node_count != 0;
         if !has_work {
             reconcile_udp_warm_retention(&[], &generation, &self.stats, &self.udp_warm_ids).await;
@@ -687,6 +697,15 @@ impl ControlPlane {
         generation: Arc<honk_outbound::runtime::OutboundRuntimeRegistry>,
     ) {
         if generation.is_shutdown() {
+            return;
+        }
+        let disabled = self
+            .config
+            .read()
+            .await
+            .global
+            .automatic_health_checks_disabled();
+        if disabled {
             return;
         }
         let (stop, stopping) = tokio::sync::watch::channel(false);

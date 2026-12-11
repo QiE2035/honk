@@ -133,6 +133,8 @@ pub struct GlobalConfig {
         deserialize_with = "explicit_udp_check_dns"
     )]
     pub udp_check_dns: Option<Vec<String>>,
+    /// Zero disables every automatic health check and background node warm-up,
+    /// leaving nodes measured only when a probe is explicitly requested.
     #[serde(default = "default_check_interval_secs")]
     pub check_interval_secs: u64,
     #[serde(default = "default_check_tolerance_ms")]
@@ -198,6 +200,14 @@ impl GlobalConfig {
         static DEFAULT: std::sync::LazyLock<Vec<String>> =
             std::sync::LazyLock::new(default_udp_check_dns);
         self.udp_check_dns.as_deref().unwrap_or_else(|| &DEFAULT)
+    }
+
+    /// `check_interval: 0` turns off the periodic health-check loop, its
+    /// dead-node recovery retries, and every background warm-up. Nodes are then
+    /// measured only when a probe is requested, and an unmeasured node stays
+    /// eligible for selection instead of being aged out by a probe cycle.
+    pub fn automatic_health_checks_disabled(&self) -> bool {
+        self.check_interval_secs == 0
     }
 
     /// Process socket mark; zero retains the historical bypass mark.
@@ -989,14 +999,6 @@ impl Config {
         }
         self.dns.validate_upstream_references_detailed(source)?;
         self.dns.validate_node_host_rules_detailed(source)?;
-        if self.global.check_interval_secs == 0 {
-            return Err(config_validation_error(
-                source,
-                SettingPath::new("global").field("check_interval"),
-                "invalid-config-value",
-                "check_interval must be a positive duration",
-            ));
-        }
         if self.global.tproxy_mark != default_tproxy_mark() {
             return Err(config_validation_error(
                 source,
@@ -1811,13 +1813,16 @@ mod builtin_nodes_tests {
     }
 
     #[test]
-    fn test_validate_rejects_zero_check_interval() {
+    fn test_validate_accepts_zero_check_interval_disabling_automatic_checks() {
         let mut config = Config::default();
         config.global.check_interval_secs = 0;
-        let error = config.validate().unwrap_err();
         assert!(
-            error.to_string().contains("global.check_interval"),
-            "validation error must identify global.check_interval: {error}"
+            config.global.automatic_health_checks_disabled(),
+            "a zero check_interval must disable automatic health checks"
+        );
+        assert!(
+            config.validate().is_ok(),
+            "a zero check_interval is a supported value, not a validation error"
         );
     }
 

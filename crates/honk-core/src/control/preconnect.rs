@@ -52,6 +52,9 @@ pub(crate) fn preconnect_candidates(
 impl ControlPlane {
     pub(super) async fn start_preconnect(&self) {
         let config = self.config.read().await;
+        if config.global.automatic_health_checks_disabled() {
+            return;
+        }
         let count = config.global.preconnect_node_count;
         let connect_timeout = std::time::Duration::from_millis(config.global.connect_timeout_ms);
         let max_concurrent = if count == honk_config::config::PRECONNECT_NODE_COUNT_AUTO {
